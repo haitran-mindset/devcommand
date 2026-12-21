@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { actionLabel, commandFamily, defaultCommand, groupCommands, sharedActionParams } from '../src/shared/command-groups'
-import { registry } from '../src/main/services/commands/registry'
+import { expand, getDefinition, registry, validateParams } from '../src/main/services/commands/registry'
 import type { CommandSummary } from '../src/shared/commands'
 const catalog: CommandSummary[] = registry.map((entry) => ({ ...entry, favorite: false }))
 const find = (id: string) => catalog.find((entry) => entry.id === id)!
@@ -111,5 +111,31 @@ describe('command families', () => {
     expect(systemGroup.commands.map(actionLabel)).toContain('Version')
     const pythonGroup = groupCommands(catalog.filter((entry) => entry.id === 'python.version'))
     expect(pythonGroup[0].title).toBe('System Information')
+  })
+  it('groups 22 Multipass actions into 4 distinct categories and validates parameters', () => {
+    const multipassCommands = catalog.filter((entry) => entry.category === 'Multipass')
+    expect(multipassCommands).toHaveLength(22)
+    const groups = groupCommands(multipassCommands)
+    expect(groups).toHaveLength(4)
+    expect(groups.map((g) => g.title)).toEqual([
+      'Multipass Setup & Info',
+      'Multipass Create Instance',
+      'Multipass Instances',
+      'Multipass Shell',
+    ])
+    expect(groups[0].commands).toHaveLength(6)
+    expect(groups[1].commands).toHaveLength(2)
+    expect(groups[2].commands).toHaveLength(12)
+    expect(groups[3].commands).toHaveLength(2)
+    expect(groups[3].commands.map(actionLabel)).toEqual(['Open VM shell', 'Exit VM shell'])
+    expect(groups[2].commands.map(actionLabel)).toEqual(expect.arrayContaining(['Delete instance', 'Purge deleted instances']))
+    expect(sharedActionParams(find('multipass.instance.info'), find('multipass.instance.start'), { instance: 'my-vm' })).toEqual({ instance: 'my-vm' })
+
+    const customDef = getDefinition('multipass.create.custom')
+    const valid = validateParams(customDef, { image: '24.04', instance: 'coolify', cpus: '2', memory: '4G', disk: '40G' })
+    expect(expand(customDef, valid)).toEqual(['launch', '24.04', '--name', 'coolify', '--cpus', '2', '--memory', '4G', '--disk', '40G'])
+    expect(() => validateParams(customDef, { image: '24.04', instance: '--bad', cpus: '2', memory: '4G', disk: '40G' })).toThrow()
+    expect(() => validateParams(customDef, { image: '24.04', instance: 'coolify', cpus: '0', memory: '4G', disk: '40G' })).toThrow()
+    expect(() => validateParams(customDef, { image: '24.04', instance: 'coolify', cpus: '2', memory: 'bad', disk: '40G' })).toThrow()
   })
 })

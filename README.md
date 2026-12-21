@@ -92,6 +92,9 @@ The packaged `.app` includes its own Electron runtime; Node.js is not required j
 | AI Developer CLI | `codex`, `claude`, `gemini`, or `agy` |
 | Cloudflare Tunnel | `cloudflared` and the configuration/account required by the selected action |
 | ngrok | `ngrok` with your existing credentials and configuration |
+| Security (Gitleaks) | `gitleaks` |
+| Docker | `docker` (and a running Docker daemon for image, container, compose, and system actions) |
+| Multipass | `multipass` (and `brew` on macOS for Homebrew Cask install/upgrade) |
 
 The app indicates when a CLI is missing or an action is unavailable on the current operating system. DevCommand does not install tools or sign in to provider accounts automatically.
 
@@ -483,6 +486,48 @@ These actions use your existing ngrok credentials/configuration. Custom domains 
 
 Tunnels run in the terminal. **Ctrl+C** stops the agent and returns to the shell in the same tab. Running a tunnel publishes the service according to the provider's access configuration; review the preview before confirming.
 
+### Security (Gitleaks)
+
+Search for `gitleaks` or open **Security → Security**:
+
+| Action | Main command |
+| --- | --- |
+| Scan staged changes | `gitleaks git --staged --no-banner --no-color --verbose --platform github --redact .` |
+| Scan git history | `gitleaks git --no-banner --no-color --verbose --platform github --redact .` |
+| Scan directory | `gitleaks dir --no-banner --no-color --verbose --redact .` |
+| Version | `gitleaks version` |
+
+Scan actions support an **Ignore files** option (`README.md`, `.test` files, or both) and a **Paste Custom Rules (TOML)** dialog to append custom Gitleaks rules or allowlists on top of the default ruleset (`[extend] useDefault = true`). Exit code `0` means no secrets were found and exit code `1` indicates detected findings; both complete as valid scan results with secrets redacted.
+
+### Docker
+
+Open the **Docker** category in Command Explorer to access 21 Docker development commands organized into 5 groups:
+
+| Group | Actions |
+| --- | --- |
+| **Docker Images** | `docker images`, `docker pull <image>`, `docker build -t <tag> .`, `docker rmi <image>` |
+| **Docker Containers** | `docker ps`, `docker ps -a`, `docker run -d <image>`, `docker start/stop/restart/rm <container>` |
+| **Docker Debug** | `docker logs -f <container>`, `docker exec -it <container> <sh\|bash>`, `docker stats` |
+| **Docker Compose** | `docker compose up -d`, `docker compose up -d --build`, `docker compose down`, `docker compose logs -f` |
+| **Docker System** | `docker system df`, `docker system prune -f`, `docker --version` |
+
+Interactive commands (`logs -f`, `exec -it`, `stats`, `compose logs -f`) open in a terminal tab. Build and Compose actions use the selected repository directory. Make sure your Docker daemon (e.g. Docker Desktop, OrbStack, or Colima) is running before executing daemon commands.
+
+### Multipass
+
+Open the **Multipass** category in Command Explorer to manage Ubuntu virtual machines across 4 groups (22 commands):
+
+| Group | Actions |
+| --- | --- |
+| **Multipass Setup & Info** | `brew install --cask multipass`, `brew upgrade --cask multipass` *(macOS)*, `multipass version`, `multipass help`, `multipass help <subcommand>`, `multipass find` |
+| **Multipass Create Instance** | `multipass launch --name <instance>`, `multipass launch <image> --name <instance> --cpus <cpus> --memory <memory> --disk <disk>` |
+| **Multipass Instances** | `multipass list`, `multipass info <instance>`, `multipass info --all`, `multipass start/stop/restart/suspend <instance>`, `multipass start/stop/restart --all`, `multipass delete <instance>`, `multipass purge` |
+| **Multipass Shell** | `multipass shell <instance>`, `exit` |
+
+- Homebrew Cask install/upgrade, VM launch, and `multipass shell` open in an interactive terminal tab so you can enter sudo passwords, watch image download progress, or interact with the VM shell.
+- `multipass delete <instance>` marks an instance for deletion; `multipass purge` permanently removes all deleted instances and requires dangerous-action confirmation.
+- Type `exit` (or copy it from **Multipass Shell → Exit VM shell**) inside an active VM terminal to disconnect and return to your host shell.
+
 ### History and Process Core
 
 **History** stores up to 100 managed runs with status, timing, exit code, and bounded/redacted output. It supports status filtering, **Clear history**, and Review & rerun. Rerun returns the request to a form for revalidation instead of replaying saved argv automatically. Sensitive parameters must be entered again.
@@ -577,7 +622,7 @@ The database uses migrations and is not silently reset when corrupted. Migration
 - Managed commands use backend-owned executable/argument arrays with `shell: false`.
 - Every mutating managed action requires a one-use confirmation token that expires after 60 seconds and is bound to the relevant request/state.
 - The backend rechecks the appropriate repository, refs, configuration, process, or metadata before execution.
-- The managed runner allows up to 4 concurrent processes, with a normal timeout of 10 seconds or 60 seconds for network commands and Find searches.
+- The managed runner allows up to 4 concurrent processes, with a normal timeout of 10 seconds or 60 seconds for network commands, Find searches, and Multipass lifecycle operations.
 - Retained output is capped at 128 Ki characters/512 chunks per execution; a process is stopped after more than 1 MiB is received. Known credential patterns are redacted before persistence.
 - Runtime retains up to 12 execution records; persistent history retains up to 100 records.
 - Native clipboard integration supports copying in packaged Electron builds.

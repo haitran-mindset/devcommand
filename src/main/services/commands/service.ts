@@ -188,7 +188,7 @@ export class CommandService {
     const safeParams = { ...params }
     for (const parameter of definition.parameters) if (parameter.sensitive) safeParams[parameter.key] = '[REDACTED]'
     const safeArgs = sshDirectoryArgs || findArgs || gitleaksArgs || files || zshSyntaxArgs || sshFingerprintArgs || permission || portTarget ? argv : definition.executable === 'git' && definition.requiresRepository ? [...gitSafetyArgs, ...(definition.id === 'git.unstage' && (repository?.unborn || originalPath) ? argv : expand(definition, safeParams))] : expand(definition, safeParams)
-    const display = agentDisplay ?? initialCommand ?? redact(displayCommand(definition.executable, safeArgs))
+    const display = definition.id === 'multipass.shell.exit' ? 'exit' : agentDisplay ?? initialCommand ?? redact(displayCommand(definition.executable, safeArgs))
     const consequences: string[] = []
     if (definition.id.startsWith('compare.')) consequences.push('Read-only comparison. Relative file paths start at the selected workspace or home directory; absolute paths are also supported. Symbolic links resolve to their regular-file targets.', 'Exit 0 means equal under the selected comparison rules; exit 1 means different. Both are successful comparisons. Higher exit codes indicate an error. An equal result usually has no output.', 'Diff output may contain file contents and is saved in Execution History. Large comparisons are subject to the managed execution timeout and output limits.')
     if (files) consequences.push(...files.consequences, 'Paths are checked inside the selected repository at preview and run. Symbolic links and .git metadata are refused. No sudo or recursive operations are used.', 'Do not change the same paths in another tool while this operation runs. CLI filesystem operations are not atomically isolated from concurrent filesystem changes.')
@@ -243,6 +243,42 @@ export class CommandService {
         consequences.push('Uses the selected workspace directory as the build context or Docker Compose project directory.')
       }
     }
+    else if (definition.category === 'Multipass') {
+      if (definition.id === 'multipass.setup.install' || definition.id === 'multipass.setup.upgrade') {
+        consequences.push(
+          'Runs Homebrew Cask in an interactive terminal to install or upgrade Multipass on macOS.',
+          'May prompt for your macOS administrator password during package installation.'
+        )
+      } else if (definition.id === 'multipass.shell.open') {
+        consequences.push(
+          `Opens an interactive shell session inside the "${params.instance}" virtual machine.`,
+          'Type exit inside the virtual machine terminal to disconnect and return to your host shell.',
+          'Session input/output is not saved in Execution History.'
+        )
+      } else if (definition.id === 'multipass.shell.exit') {
+        consequences.push(
+          'Type exit inside an active Multipass VM shell terminal to disconnect and return to your host shell.',
+          'Use Copy to paste into an open VM terminal tab.'
+        )
+      } else if (definition.id.startsWith('multipass.create.')) {
+        consequences.push(
+          'Downloads the selected Ubuntu image if not cached locally and provisions a new Multipass virtual machine.',
+          'Runs in an interactive terminal so you can monitor download and startup progress.'
+        )
+      } else if (definition.id === 'multipass.instance.delete') {
+        consequences.push(
+          `Marks the "${params.instance}" virtual machine as deleted. It stops running until recovered or purged.`
+        )
+      } else if (definition.id === 'multipass.instance.purge') {
+        consequences.push(
+          'Permanently deletes all virtual machines previously marked for deletion. Data inside purged instances cannot be recovered.'
+        )
+      } else if (definition.mutation) {
+        consequences.push('Changes the lifecycle state of one or more local Multipass virtual machines.')
+      } else {
+        consequences.push('Reads Multipass CLI metadata or virtual machine status without modifying instances.')
+      }
+    }
     else if (definition.interactive) consequences.push('Opens the installed AI CLI in an interactive terminal for the selected repository. It may read project instructions, contact its provider and edit files using its own permission settings.', 'No prompt is submitted by DevCommand. Session input/output is not saved in Execution History; the CLI manages its own session data.')
     else if (portTarget) consequences.push(`Send SIGTERM to PID ${portTarget.pid}, listening on TCP port ${params.port}.`, redact(`Process: ${portTarget.identity}`), 'Unsaved work in this process may be lost. SIGTERM requests a normal shutdown; it does not force-kill the process.')
     else if (definition.mutation) consequences.push(definition.category === 'Flutter' ? 'Flutter may initialize or update SDK caches, contact SDK/device services and trigger OS permission prompts. Analytics are suppressed for this invocation; existing analytics preferences are unchanged.' : `This ${definition.risk} operation changes ${params.scope === 'global' ? 'your global Git configuration' : 'the selected repository'}.`)
@@ -267,7 +303,7 @@ export class CommandService {
     if (definition.network && definition.category === 'Git') consequences.push('Connects to the configured remote using your local Git/SSH authentication. Network commands may take up to 60 seconds.')
     if (repository && !repository.clean && definition.mutation && !portTarget && !permission && !definition.interactive) consequences.push('This working tree contains local changes. Review and back up your work before continuing.')
     if (definition.executable === 'git' && definition.requiresRepository) consequences.push('Managed Git disables hooks, fsmonitor, external/file transports and interactive paging.')
-    return { definition, request, initialCommand, process: { commandId: definition.id, executable, argv: executionArgs, cwd, preview: display, timeoutMs: definition.network || definition.id.startsWith('find.') ? 60000 : 10000, successExitCodes: definition.successExitCodes, secrets: definition.parameters.filter((parameter) => parameter.sensitive).map((parameter) => params[parameter.key]) }, preview: { display, cwd, risk: definition.risk, consequences, repository }, binding: digest(JSON.stringify([definition.id, params, request.workspaceId ?? null, executable, portTarget, permission?.state, sourceState, files?.state, agentKeyState])) }
+    return { definition, request, initialCommand, process: { commandId: definition.id, executable, argv: executionArgs, cwd, preview: display, timeoutMs: definition.network || definition.id.startsWith('find.') || definition.category === 'Multipass' ? 60000 : 10000, successExitCodes: definition.successExitCodes, secrets: definition.parameters.filter((parameter) => parameter.sensitive).map((parameter) => params[parameter.key]) }, preview: { display, cwd, risk: definition.risk, consequences, repository }, binding: digest(JSON.stringify([definition.id, params, request.workspaceId ?? null, executable, portTarget, permission?.state, sourceState, files?.state, agentKeyState])) }
   }
   private async state(request: CommandRequest): Promise<string> {
     const definition = getDefinition(request.commandId)

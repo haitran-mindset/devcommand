@@ -48,6 +48,10 @@ const families: Family[] = [
   { id: 'docker.debug', title: 'Docker Debug', description: 'Stream container logs, access container shell and monitor stats', prefix: 'docker.debug.', defaultId: 'docker.debug.logs' },
   { id: 'docker.compose', title: 'Docker Compose', description: 'Manage multi-container applications with Docker Compose', prefix: 'docker.compose.', defaultId: 'docker.compose.up' },
   { id: 'docker.system', title: 'Docker System', description: 'Inspect disk usage, version and prune unused Docker resources', prefix: 'docker.system.', ids: ['docker.version'], defaultId: 'docker.system.df' },
+  { id: 'multipass.setup', title: 'Multipass Setup & Info', description: 'Install, upgrade, inspect version, help and available Ubuntu images', prefix: 'multipass.setup.', defaultId: 'multipass.setup.version' },
+  { id: 'multipass.create', title: 'Multipass Create Instance', description: 'Launch new Ubuntu virtual machines with default or custom resources', prefix: 'multipass.create.', defaultId: 'multipass.create.launch' },
+  { id: 'multipass.instances', title: 'Multipass Instances', description: 'List, inspect, start, stop, restart and suspend virtual machines', prefix: 'multipass.instance.', defaultId: 'multipass.instance.list' },
+  { id: 'multipass.shell', title: 'Multipass Shell', description: 'Open an interactive terminal shell inside a virtual machine', prefix: 'multipass.shell.', defaultId: 'multipass.shell.open' },
 ]
 export function commandFamily(command: Pick<CommandSummary, 'id' | 'title' | 'description'>): Omit<CommandGroup, 'commands'> {
   const family = families.find((family) => family.ids?.includes(command.id) || (family.prefix && command.id.startsWith(family.prefix)))
@@ -92,6 +96,10 @@ const labels: Record<string, string> = {
   'docker.debug.logs': 'Follow logs', 'docker.debug.exec': 'Shell access', 'docker.debug.stats': 'Resource stats',
   'docker.compose.up': 'Compose up', 'docker.compose.build': 'Compose up with build', 'docker.compose.down': 'Compose down', 'docker.compose.logs': 'Follow compose logs',
   'docker.system.df': 'Disk usage', 'docker.system.prune': 'Prune system',
+  'multipass.setup.install': 'Install (Homebrew)', 'multipass.setup.upgrade': 'Upgrade (Homebrew)', 'multipass.setup.version': 'Version', 'multipass.setup.help': 'Help', 'multipass.setup.help.command': 'Command help', 'multipass.setup.find': 'Find Ubuntu images',
+  'multipass.create.launch': 'Launch instance', 'multipass.create.custom': 'Launch custom instance',
+  'multipass.instance.list': 'List instances', 'multipass.instance.info': 'Instance info', 'multipass.instance.info.all': 'All instances info', 'multipass.instance.start': 'Start instance', 'multipass.instance.stop': 'Stop instance', 'multipass.instance.restart': 'Restart instance', 'multipass.instance.suspend': 'Suspend instance', 'multipass.instance.start.all': 'Start all instances', 'multipass.instance.stop.all': 'Stop all instances', 'multipass.instance.restart.all': 'Restart all instances', 'multipass.instance.delete': 'Delete instance', 'multipass.instance.purge': 'Purge deleted instances',
+  'multipass.shell.open': 'Open VM shell', 'multipass.shell.exit': 'Exit VM shell',
 }
 export function actionLabel(command: CommandSummary): string {
   if (command.id.startsWith('ai.')) return ({ start: 'Start session', resume: 'Resume latest', help: 'Help', version: 'Version' } as Record<string, string>)[command.id.split('.').at(-1)!] ?? command.title
